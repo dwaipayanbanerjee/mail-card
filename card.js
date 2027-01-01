@@ -493,7 +493,7 @@ function showDirections(x){
       }else if(count>1)note.textContent=count+' selected'+(written.length?', needs a new draft':'')+(kept(ids).length?' with your edits':'');
       button.disabled=Boolean(native?.preview)||!count||Boolean(pair)||(custom.checked&&!filled(own.value));
       button.textContent=current(ids)?'Back to draft':count>1?'Show combined draft':
-        custom.checked?'Review my wording':two(ids)?'Show two drafts':'Show draft';
+        custom.checked?'Review my wording':two(ids)?'Show two drafts':written.length&&!count?'Reply & archive':'Show draft';
       return;
     }
     step.textContent=reviewing?'Review reply':'Review the draft';
