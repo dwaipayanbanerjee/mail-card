@@ -77,7 +77,7 @@ function checkItem(x){
      label(d).toLowerCase()==='something else'))
     throw Error('describe each direction and leave Something else to the card for email '+n);
   distinct(directions,n);
-  if(directions.some(d=>d.draft!==undefined)&&(native||drafts.length||![x.to,x.from,x.subject].every(filled)))
+  if(directions.some(d=>d.draft!==undefined)&&(drafts.length||![x.to,x.from,x.subject].every(filled)))
     throw Error('check the addresses and the prepared replies for email '+n);
   const valid=ids=>Array.isArray(ids)&&new Set(ids).size===ids.length&&
     ids.every(i=>Number.isInteger(i)&&i>=1&&i<=directions.length);
@@ -495,7 +495,7 @@ function showDirections(x){
         step.textContent='Edit if you like';
         note.textContent=reply.omitted(true)?'Other edits stay unsent.':'';
         button.textContent='Reply & archive';
-        button.disabled=!filled(reply.text());
+        button.disabled=Boolean(native?.preview)||!filled(reply.text());
         return;
       }
       if(pair){
@@ -536,7 +536,8 @@ function showDirections(x){
     if(stage==='choose'&&written.length&&custom.checked&&!ids.length)return reply.send(own.value);
     if(stage!=='choose'||conflict(ids)||(!ids.length&&!custom.checked)||(custom.checked&&!filled(own.value)))
       throw Error('Check your directions first.');
-    if(native)return {n,choice:'draft',selected:ids,...(custom.checked&&{wording:own.value})};
+    if(native)return {n,choice:'draft',selected:ids,...(custom.checked&&{wording:own.value}),
+      edits:kept(ids).map(i=>({direction:i,text:reply.editors[written.indexOf(i)].value}))};
     const names=ids.map(i=>quote(label(directions[i-1])));
     const who=n+' ('+line(x.who)+')';
     let action=two(ids)?'Write two drafts for reply '+who:'Write reply '+who;
