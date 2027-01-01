@@ -274,16 +274,17 @@ function draftEditor(x,onEdit,tabs=true){
   if(tabs)editor.append(...editors);
   const pick=i=>{version=state.version=i};
   const omitted=send=>editors.some((e,i)=>edited(e)&&(!send||i!==version));
-  function send(){
+  function send(own){
     const e=editors[version];
-    if(!e.value.trim())throw Error('Reply '+n+' is empty.');
-    if(native)return {n,choice:'sa',text:e.value};
-    const body=edited(e)?'Text for reply '+n+':\n'+e.value:undefined;
+    const text=own??e.value;
+    if(!text.trim())throw Error('Reply '+n+' is empty.');
+    if(native)return {n,choice:'sa',text};
+    const body=own!==undefined||edited(e)?'Text for reply '+n+':\n'+text:undefined;
     const end=' and archive it'+(body?', using my text below.':'.');
-    const variant=drafts.length>1||!tabs?', the '+quote(label(drafts[version]))+' version,':'';
+    const variant=own===undefined&&(drafts.length>1||!tabs)?', the '+quote(label(drafts[version]))+' version,':'';
     let action='Send reply '+n+variant+' to '+recipients+end;
     if(action.length>600)action='Send reply '+n+(tabs?', version '+(version+1)+',':variant)+' to the recipients shown for '+n+end;
-    return {n,action,body,omitted:omitted(true)};
+    return {n,action,body,omitted:omitted(own===undefined)};
   }
   return {editor,editors,envelope,pick,omitted,send,text:()=>editors[version].value};
 }
@@ -422,6 +423,8 @@ function showDirections(x){
   const caption=h('span',{});
   if(state.wording!==undefined)own.value=state.wording;
   const field=h('label',{className:'wording s'},caption,own);
+  const ownEnvelope=written.length?reply.envelope.cloneNode(true):null;
+  if(ownEnvelope)choices.append(ownEnvelope);
   choices.append(field);
   const picked=h('strong',{className:'picked'});
   const change=h('button',{type:'button',onclick:()=>show('choose')},'Change directions');
@@ -477,6 +480,14 @@ function showDirections(x){
       field.hidden=!custom.checked;
       caption.textContent=ids.length?'Wording to add to the reply':'Your wording';
       own.placeholder=ids.length?'Write the extra text exactly as you’d like it to appear':'Write your reply here';
+      // With the addresses on this card, a reply he writes himself can go as typed.
+      const ownReply=written.length&&custom.checked&&!ids.length;
+      if(ownEnvelope)ownEnvelope.hidden=!ownReply;
+      if(ownReply){
+        caption.textContent='Goes exactly as you write it. To ask for a different draft, type in the chat instead.';
+        step.textContent='Write your reply';
+        note.textContent=reply.omitted(false)?'Other edits stay unsent.':'';
+      }
       const at=prepared();
       panels.forEach((panel,i)=>panel.hidden=i!==at);
       if(at>=0){
@@ -494,6 +505,7 @@ function showDirections(x){
       button.disabled=Boolean(native?.preview)||!count||Boolean(pair)||(custom.checked&&!filled(own.value));
       button.textContent=current(ids)?'Back to draft':count>1?'Show combined draft':
         custom.checked?'Review my wording':two(ids)?'Show two drafts':written.length&&!count?'Reply & archive':'Show draft';
+      if(ownReply)button.textContent='Reply & archive';
       return;
     }
     step.textContent=reviewing?'Review reply':'Review the draft';
@@ -519,8 +531,9 @@ function showDirections(x){
       if(letter.textContent!==reply.text())throw Error('Check the revised draft before sending.');
       return reply.send();
     }
-    if(stage==='choose'&&prepared()>=0)return reply.send();
     const ids=chosen();
+    if(stage==='choose'&&prepared()>=0)return reply.send();
+    if(stage==='choose'&&written.length&&custom.checked&&!ids.length)return reply.send(own.value);
     if(stage!=='choose'||conflict(ids)||(!ids.length&&!custom.checked)||(custom.checked&&!filled(own.value)))
       throw Error('Check your directions first.');
     if(native)return {n,choice:'draft',selected:ids,...(custom.checked&&{wording:own.value})};
